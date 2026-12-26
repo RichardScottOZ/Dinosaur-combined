@@ -1,27 +1,57 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "dinosaur-combined"
-version = "0.1.0"
-description = "A comprehensive system for integrating dinosaur archive data into one unified database"
+version = "0.2.0"
+description = "Multi-source dinosaur paleontology archive integration, live PBDB/GBIF fetching, and unified database CLI"
 readme = "README.md"
-requires-python = ">=3.7"
-license = { text = "Educational and research use" }
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
-    { name = "Richard Scott OZ" }
+    { name = "Richard Scott" }
 ]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
-    "License :: Other/Proprietary License",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Operating System :: OS Independent",
     "Intended Audience :: Science/Research",
 ]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "ruff>=0.4",
+]
+
+[project.urls]
+Homepage = "https://github.com/RichardScottOZ/Dinosaur-combined"
+Repository = "https://github.com/RichardScottOZ/Dinosaur-combined"
 
 [project.scripts]
-dinosaur-cli = "dinosaur_cli:main"
+dinosaur-cli = "dinosaur_combined.cli:main"
 
-[tool.setuptools]
-py-modules = ["adapters", "demo", "dinosaur_cli", "integrator", "schema"]
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["dinosaur_combined*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true

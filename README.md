@@ -1,148 +1,132 @@
 # Dinosaur-combined
 
-A comprehensive system for integrating data from all major dinosaur archives and databases into one unified, cohesive database.
-
-## Overview
-
-This project provides a complete solution for combining data from multiple dinosaur databases into a single, standardized format. It includes:
-
-- **Unified Schema**: Comprehensive data model accommodating all major data sources
-- **Data Adapters**: Source-specific adapters for seamless integration
-- **Deduplication Engine**: Intelligent merging of duplicate records
-- **Query Interface**: Command-line tools for searching and analyzing data
-- **Export/Import**: JSON-based data exchange
-
-## Supported Data Sources
-
-- **The Paleobiology Database (PBDB)** - Global fossil occurrence data
-- **American Museum of Natural History (AMNH)** - Museum collection records
-- **DinoData** - Comprehensive dinosaur information
-- **Natural History Museum London** - Dino Directory
-- **DinoAnimals Complete Database** - Complete genus and species listings
-- **National Park Service Archives** - US fossil site data
-
-## Quick Start
-
-```bash
-# Install the package
-pip install .
-
-# Generate sample database
-dinosaur-cli sample --output sample_database.json
-
-# Run demonstration
-python -m demo
-
-# View statistics
-dinosaur-cli stats --database sample_database.json
-
-# Query the database
-dinosaur-cli query --name "Tyrannosaurus"
-```
-
-## Installation
-
-```bash
-pip install .
-```
-
-For development, install in editable mode:
-
-```bash
-pip install -e .
-```
-
-This installs the `dinosaur-cli` command while keeping the existing top-level modules
-available for Python imports such as `from integrator import DataIntegrator`.
+A zero-dependency Python package and CLI for fetching, integrating, deduplicating, querying, and exporting dinosaur paleontology records from live APIs and museum archives into one unified database.
 
 ## Features
 
-✓ Unified schema for all dinosaur data  
-✓ Automatic deduplication and merging  
-✓ Support for multiple data sources  
-✓ Comprehensive taxonomic classification  
-✓ Geographic and stratigraphic data  
-✓ Physical characteristics and measurements  
-✓ Museum collection tracking  
-✓ Reference management  
-✓ Data validation and quality checks  
+- **Zero External Runtime Dependencies**: Built purely on the Python 3.10+ standard library (`urllib.request`, `dataclasses`, `json`, `csv`, `argparse`)
+- **Live Paleontology APIs**: Built-in bounded-timeout fetchers for the **Paleobiology Database (PBDB v1.2)** (non-avian `Dinosauria^Aves` taxa and occurrences) and **GBIF Fossil Specimens** (museum collections from AMNH, YPM, NHM, USNM, and more)
+- **Unified Schema & Lossless Round-Trip**: Full JSON serialization (`to_dict()` / `from_dict()`) and flat CSV export
+- **Indexed Deduplication & Complete Merging**: $O(1)$ scientific-name and genus indexing, geological age-range overlap checks (`age_min_ma <= age_max_ma`), stage/Ma-to-period inference, synonym resolution, and gap-filling merges across sources
+- **CLI & Python API**: Fetch live data, merge multiple local JSON files incrementally, query by taxonomy/period/clade/country/source, inspect statistics, and validate records
 
-## Documentation
+## Supported Data Sources
 
-See [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md) for detailed documentation including:
-- Architecture overview
-- Data schema details
-- API reference
-- Integration examples
-- Extending the system
+| Source | Code | Integration | Notes |
+| --- | --- | --- | --- |
+| **Paleobiology Database (PBDB)** | `pbdb` | Live v1.2 API + JSON | Non-avian dinosaur taxa & fossil occurrences (`Dinosauria^Aves`) |
+| **GBIF Fossil Specimens** | `gbif` | Live v1 API + JSON | Aggregated museum specimens (AMNH, YPM, NHM, USNM, CMC, etc.) |
+| **American Museum of Natural History** | `amnh` | Local JSON | Museum collection & type specimen records |
+| **DinoData** | `dinodata` | Local JSON | Physical measurements, diet, locomotion, discovery metadata |
+| **Natural History Museum London** | `nhm` | Local JSON | Dino Directory descriptions & images |
+| **DinoAnimals Complete Database** | `dinoanimals` | Local JSON | Genus/species listings & synonym status |
 
-## Project Structure
+## Installation
 
-```
-Dinosaur-combined/
-├── schema.py              # Unified data model
-├── adapters.py            # Data source adapters
-├── integrator.py          # Integration engine
-├── dinosaur_cli.py        # Command-line interface
-├── demo.py                # Demonstration script
-├── INTEGRATION_GUIDE.md   # Complete documentation
-├── examples/              # Sample data files
-│   ├── pbdb_sample.json
-│   ├── dinodata_sample.json
-│   └── amnh_sample.json
-└── README.md              # This file
+Requires **Python 3.10+**.
+
+```bash
+git clone https://github.com/RichardScottOZ/Dinosaur-combined.git
+cd Dinosaur-combined
+
+# Install package (zero external runtime dependencies)
+pip install .
+
+# Development install with pytest and ruff
+pip install -e ".[dev]"
 ```
 
-## Example Usage
+## Quick Start
+
+### Live Fetch (PBDB + GBIF)
+
+```bash
+# Fetch live non-avian dinosaurs across Theropoda, Sauropodomorpha, and Ornithischia from PBDB
+dinosaur-cli fetch pbdb --all-clades --limit 100 -o live_dinosaurs.json
+
+# Enrich with live GBIF museum fossil specimens for Tyrannosaurus rex
+dinosaur-cli fetch gbif --taxon "Tyrannosaurus rex" --limit 50 --database live_dinosaurs.json -o live_dinosaurs.json
+
+# Inspect statistics, query, validate, and export to CSV
+dinosaur-cli stats --database live_dinosaurs.json
+dinosaur-cli query --database live_dinosaurs.json --clade theropoda --period cretaceous
+dinosaur-cli validate --database live_dinosaurs.json
+dinosaur-cli export live_dinosaurs.csv --database live_dinosaurs.json
+```
+
+### Offline / Local Workflow
+
+```bash
+# Generate a sample database
+dinosaur-cli sample --output sample_database.json
+
+# Merge local JSON exports from multiple sources
+dinosaur-cli import pbdb examples/pbdb_sample.json -o combined.json
+dinosaur-cli import dinodata examples/dinodata_sample.json --database combined.json -o combined.json
+dinosaur-cli import amnh examples/amnh_sample.json --database combined.json -o combined.json
+
+# Run the built-in demonstration
+python -m dinosaur_combined.demo
+```
 
 ### Python API
 
 ```python
-from integrator import DataIntegrator
-from schema import GeologicalPeriod
+from dinosaur_combined import (
+    DataIntegrator,
+    GBIFFetcher,
+    GeologicalPeriod,
+    PBDBFetcher,
+)
 
-# Create integrator
 integrator = DataIntegrator()
 
-# Import from different sources
-integrator.add_records_from_source('pbdb', pbdb_records)
-integrator.add_records_from_source('dinodata', dinodata_records)
+# Fetch live records from PBDB (non-avian dinosaurs) and GBIF (museum specimens)
+pbdb_records = PBDBFetcher().fetch_all_clades(mode="taxa", limit_per_clade=50)
+integrator.add_records_from_source("pbdb", pbdb_records)
 
-# Query
+gbif_records = GBIFFetcher().fetch_fossil_specimens(taxon_name="Tyrannosaurus rex", limit=25)
+integrator.add_records_from_source("gbif", gbif_records)
+
+# Query & export
 trex = integrator.database.get_by_name("Tyrannosaurus rex")
 cretaceous = integrator.database.get_by_period(GeologicalPeriod.CRETACEOUS)
-
-# Export
-integrator.export_to_json('combined_database.json')
+integrator.export_to_json("combined_database.json")
+integrator.export_to_csv("combined_database.csv")
 ```
 
-### Command Line
+## Project Structure
 
-```bash
-# Import data
-dinosaur-cli import pbdb examples/pbdb_sample.json
-
-# Query by period
-dinosaur-cli query --period cretaceous
-
-# Query by clade
-dinosaur-cli query --clade theropoda
-
-# Show statistics
-dinosaur-cli stats
-
-# Validate database
-dinosaur-cli validate
+```text
+Dinosaur-combined/
+├── dinosaur_combined/
+│   ├── __init__.py        # Public API exports & __version__
+│   ├── __main__.py        # `python -m dinosaur_combined` CLI entry point
+│   ├── schema.py          # Unified dataclasses, lossless serialization, O(1) indexes
+│   ├── adapters.py        # PBDB, GBIF, AMNH, DinoData, NHM, DinoAnimals adapters
+│   ├── fetchers.py        # Stdlib HTTP fetchers for live PBDB v1.2 & GBIF APIs
+│   ├── integrator.py      # Deduplication, merging, synonym resolution, JSON/CSV I/O
+│   ├── cli.py             # `dinosaur-cli` command-line interface
+│   └── demo.py            # Offline demonstration script
+├── tests/
+│   └── test_integration.py
+├── examples/
+│   ├── pbdb_sample.json
+│   ├── dinodata_sample.json
+│   ├── amnh_sample.json
+│   └── multi_source_example.py
+├── .github/workflows/ci.yml
+├── pyproject.toml
+├── LICENSE
+├── INTEGRATION_GUIDE.md
+└── DATA_SOURCES.md
 ```
 
-## Contributing
+## Documentation
 
-Contributions welcome! Areas for enhancement:
-- Additional data source adapters
-- Improved deduplication algorithms
-- Web API and visualization tools
-- Integration with online databases
+- [INTEGRATION_GUIDE.md](INTEGRATION_GUIDE.md) — Architecture, schema conventions, CLI & API guide
+- [DATA_SOURCES.md](DATA_SOURCES.md) — Details on each integrated data source and live API fields
 
 ## License
 
-This integration system is provided for educational and research purposes. Please respect the licenses and terms of use for each original data source.
+Released under the [MIT License](LICENSE). Please respect the data licenses and citation policies of upstream archives (such as PBDB CC BY 4.0 and GBIF dataset citations).

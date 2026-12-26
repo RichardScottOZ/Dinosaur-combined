@@ -4,13 +4,19 @@ __pycache__/
 *$py.class
 *.so
 .Python
+build/
+dist/
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
 env/
 venv/
 ENV/
 
-# Generated databases
+# Generated databases and exports
 *.json
+*.csv
 !examples/*.json
 
 # IDE
